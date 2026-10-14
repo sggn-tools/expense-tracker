@@ -44,13 +44,13 @@ function buildWhereClause(
 
     const now = new Date();
 
-    if (dateFrom || dateTo) {
-        // Rango explícito tiene prioridad sobre año/mes/día
+    if (dateFrom && dateTo) {
+        // Rango explícito completo
         dateFilter = {
-            ...(dateFrom && { gte: dateFrom }),
-            ...(dateTo && { lte: dateTo }),
+            gte: dateFrom,
+            lte: dateTo,
         };
-    } else if (year || month || day) {
+    } else if (!dateFrom && !dateTo && (year || month || day)) {
         // Si hay mes o día pero no año, usar año actual
         if (!year && (month || day)) year = now.getFullYear();
         // Si hay día pero no mes, usar mes actual
@@ -93,7 +93,7 @@ export async function getTransactions(
 ) {
     const where = buildWhereClause(userId, filters);
 
-    const [transactions, total] = await Promise.all([
+    const [transactions, total, aggregateResult] = await Promise.all([
         prisma.transaction.findMany({
             where,
             include: {
@@ -106,9 +106,15 @@ export async function getTransactions(
             take: pageSize,
         }),
         prisma.transaction.count({ where }),
+        prisma.transaction.aggregate({
+            where,
+            _sum: { amount: true },
+        }),
     ]);
 
-    return { transactions, total, page, pageSize, totalPages: Math.ceil(total / pageSize) };
+    const filteredTotalAmount = Number(aggregateResult._sum.amount ?? 0);
+
+    return { transactions, total, page, pageSize, totalPages: Math.ceil(total / pageSize), filteredTotalAmount };
 }
 
 /** KPIs: total gastado, número de transacciones, promedio diario */

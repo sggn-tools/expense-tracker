@@ -32,13 +32,13 @@ function buildGasolineWhere(
 
     let dateFilter: Prisma.GasolinePurchaseWhereInput["purchasedAt"] = undefined;
 
-    if (dateFrom || dateTo) {
-        // Rango explícito tiene prioridad sobre año/mes
+    if (dateFrom && dateTo) {
+        // Rango explícito completo
         dateFilter = {
-            ...(dateFrom && { gte: dateFrom }),
-            ...(dateTo && { lte: dateTo }),
+            gte: dateFrom,
+            lte: dateTo,
         };
-    } else if (year || month) {
+    } else if (!dateFrom && !dateTo && (year || month)) {
         if (!year && month) year = now.getFullYear();
 
         let start: Date;

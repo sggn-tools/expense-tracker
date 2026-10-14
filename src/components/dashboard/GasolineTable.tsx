@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { GASOLINE_MERCHANTS } from "@/lib/gasoline.queries";
 import { ChevronLeft, ChevronRight, Fuel, ListFilter } from "lucide-react";
+import ExportButtons from "./ExportButtons";
 
 interface GasolineTableProps {
     purchases: any[];
@@ -28,16 +29,26 @@ export default function GasolineTable({
 
     const todayStr = new Date().toISOString().split("T")[0];
 
-    const currentDateFrom  = searchParams.get("dateFrom")  ?? "";
-    const currentDateTo    = searchParams.get("dateTo")    ?? "";
+    const urlDateFrom  = searchParams.get("dateFrom")  ?? "";
+    const urlDateTo    = searchParams.get("dateTo")    ?? "";
     const currentMerchant  = searchParams.get("merchant")  ?? "";
 
-    const hasActiveFilters = Boolean(currentDateFrom || currentDateTo || currentMerchant);
+    const [localDateFrom, setLocalDateFrom] = useState(urlDateFrom);
+    const [localDateTo, setLocalDateTo] = useState(urlDateTo);
+
+    useEffect(() => {
+        setLocalDateFrom(urlDateFrom);
+    }, [urlDateFrom]);
+
+    useEffect(() => {
+        setLocalDateTo(urlDateTo);
+    }, [urlDateTo]);
+
+    const hasActiveFilters = Boolean((urlDateFrom && urlDateTo) || currentMerchant);
     
-    // El total debe aparecer si hay comercio seleccionado (con fechas vacías o ambas completas), 
-    // o si solo se buscan fechas (ambas completas).
-    const isDateRangeComplete = Boolean(currentDateFrom && currentDateTo);
-    const hasPartialDate = Boolean((currentDateFrom && !currentDateTo) || (!currentDateFrom && currentDateTo));
+    // El total debe aparecer si hay rango completo o si hay comercio seleccionado sin fechas parciales
+    const isDateRangeComplete = Boolean(urlDateFrom && urlDateTo);
+    const hasPartialDate = Boolean((localDateFrom && !localDateTo) || (!localDateFrom && localDateTo));
     const showTotal = currentMerchant ? !hasPartialDate : isDateRangeComplete;
 
     /**
@@ -58,8 +69,28 @@ export default function GasolineTable({
         [router, pathname, searchParams]
     );
 
+    const handleDateChange = (fromVal: string, toVal: string) => {
+        setLocalDateFrom(fromVal);
+        setLocalDateTo(toVal);
+
+        const params = new URLSearchParams(searchParams.toString());
+        params.delete("page");
+
+        if (fromVal && toVal) {
+            params.set("dateFrom", fromVal);
+            params.set("dateTo", toVal);
+            router.push(`${pathname}?${params.toString()}`);
+        } else if (!fromVal && !toVal) {
+            params.delete("dateFrom");
+            params.delete("dateTo");
+            router.push(`${pathname}?${params.toString()}`);
+        }
+    };
+
     /** Limpia todos los filtros de la tabla pero conserva tab=gasoline */
     const clearAll = useCallback(() => {
+        setLocalDateFrom("");
+        setLocalDateTo("");
         const params = new URLSearchParams();
         const tab = searchParams.get("tab");
         if (tab) params.set("tab", tab);
@@ -74,6 +105,11 @@ export default function GasolineTable({
 
     const startItem = total === 0 ? 0 : (page - 1) * pageSize + 1;
     const endItem   = Math.min(page * pageSize, total);
+
+    const currentParamsObj: Record<string, string> = {};
+    searchParams.forEach((val, key) => {
+        currentParamsObj[key] = val;
+    });
 
     // Páginas a mostrar en el paginador (máx 5 intermedias)
     function getPageNumbers() {
@@ -95,22 +131,36 @@ export default function GasolineTable({
         <div className="space-y-4">
             {/* ── Panel de Filtros ── */}
             <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-2">
                         <ListFilter className="h-4 w-4 text-gray-400" />
                         <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
                             Filtros del listado
                         </span>
+                        {hasPartialDate && (
+                            <span className="text-xs text-amber-600 font-medium bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                                Selecciona ambas fechas
+                            </span>
+                        )}
                     </div>
-                    {showTotal ? (
-                        <div className="text-sm font-semibold text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-100">
-                            Total filtrado: ${filteredTotalAmount.toFixed(2)}
-                        </div>
-                    ) : (
-                        <span className="text-[11px] text-gray-400 italic hidden sm:block">
-                            Los totales de las tarjetas no se ven afectados por estos filtros
-                        </span>
-                    )}
+                    <div className="flex items-center flex-wrap gap-2.5">
+                        {showTotal ? (
+                            <div className="text-sm font-semibold text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-100 shadow-sm">
+                                Total filtrado: ${filteredTotalAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </div>
+                        ) : (
+                            <span className="text-[11px] text-gray-400 italic hidden sm:block">
+                                Los totales de las tarjetas no se ven afectados por estos filtros
+                            </span>
+                        )}
+
+                        {/* Botones de Exportar PDF y Excel */}
+                        <ExportButtons
+                            type="gasoline"
+                            searchParams={currentParamsObj}
+                            disabled={hasPartialDate}
+                        />
+                    </div>
                 </div>
 
                 <div className="flex flex-wrap items-end gap-3">
@@ -119,9 +169,9 @@ export default function GasolineTable({
                         <label className="text-xs font-medium text-gray-500">Desde</label>
                         <input
                             type="date"
-                            value={currentDateFrom}
-                            max={currentDateTo || todayStr}
-                            onChange={(e) => setParam("dateFrom", e.target.value)}
+                            value={localDateFrom}
+                            max={localDateTo || todayStr}
+                            onChange={(e) => handleDateChange(e.target.value, localDateTo)}
                             className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                         />
                     </div>
@@ -131,10 +181,10 @@ export default function GasolineTable({
                         <label className="text-xs font-medium text-gray-500">Hasta</label>
                         <input
                             type="date"
-                            value={currentDateTo}
-                            min={currentDateFrom || undefined}
+                            value={localDateTo}
+                            min={localDateFrom || undefined}
                             max={todayStr}
-                            onChange={(e) => setParam("dateTo", e.target.value)}
+                            onChange={(e) => handleDateChange(localDateFrom, e.target.value)}
                             className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                         />
                     </div>
@@ -158,7 +208,7 @@ export default function GasolineTable({
                     </div>
 
                     {/* Limpiar */}
-                    {hasActiveFilters && (
+                    {(hasActiveFilters || localDateFrom || localDateTo) && (
                         <button
                             onClick={clearAll}
                             className="h-9 rounded-lg border border-gray-300 px-3 text-sm text-gray-500 hover:border-gray-400 hover:text-gray-700 transition-colors"
@@ -202,20 +252,16 @@ export default function GasolineTable({
                                                 year: "numeric",
                                             }).format(new Date(p.purchasedAt))}
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">
                                             {p.merchant}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                                                p.paymentType === "Credito"
-                                                    ? "bg-purple-100 text-purple-800"
-                                                    : "bg-emerald-100 text-emerald-800"
-                                            }`}>
-                                                {p.paymentType}
+                                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                                                {p.paymentType ?? "Tarjeta"}
                                             </span>
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900 text-right">
-                                            ${Number(p.amount).toFixed(2)}
+                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 text-right">
+                                            ${p.amount.toFixed(2)}
                                         </td>
                                     </tr>
                                 ))
@@ -224,66 +270,50 @@ export default function GasolineTable({
                     </table>
                 </div>
 
-                {/* ── Paginador (siempre visible cuando hay resultados) ── */}
-                {total > 0 && (
-                    <div className="flex flex-col sm:flex-row items-center justify-between border-t border-gray-200 bg-white px-4 py-3 gap-3">
-                        {/* Contador */}
-                        <p className="text-sm text-gray-700 whitespace-nowrap">
-                            Mostrando{" "}
-                            <span className="font-medium">{startItem}</span>
-                            {" "}–{" "}
-                            <span className="font-medium">{endItem}</span>
-                            {" "}de{" "}
-                            <span className="font-medium">{total}</span>{" "}
-                            {total === 1 ? "registro" : "registros"}
-                        </p>
+                {/* ── Paginador ── */}
+                {totalPages > 1 && (
+                    <div className="flex items-center justify-between border-t border-gray-200 px-6 py-4 bg-gray-50/50">
+                        <div className="text-xs text-gray-500">
+                            Mostrando <span className="font-semibold text-gray-700">{startItem}</span> - <span className="font-semibold text-gray-700">{endItem}</span> de <span className="font-semibold text-gray-700">{total}</span> registros
+                        </div>
 
-                        {/* Navegación de páginas */}
-                        {totalPages > 1 && (
-                            <nav className="flex items-center gap-1" aria-label="Paginación">
-                                {/* Anterior */}
-                                <button
-                                    onClick={() => goToPage(page - 1)}
-                                    disabled={page === 1}
-                                    className="flex items-center justify-center h-8 w-8 rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                                    aria-label="Página anterior"
-                                >
-                                    <ChevronLeft className="h-4 w-4" />
-                                </button>
+                        <div className="flex items-center space-x-1">
+                            <button
+                                onClick={() => goToPage(page - 1)}
+                                disabled={page <= 1}
+                                className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                            >
+                                <ChevronLeft className="h-4 w-4 mr-0.5" />
+                                Anterior
+                            </button>
 
-                                {/* Números de página */}
-                                {getPageNumbers().map((p, i) =>
-                                    p === "..." ? (
-                                        <span key={`ellipsis-${i}`} className="h-8 w-8 flex items-center justify-center text-gray-400 text-sm select-none">
-                                            …
-                                        </span>
-                                    ) : (
-                                        <button
-                                            key={p}
-                                            onClick={() => goToPage(p as number)}
-                                            className={`h-8 w-8 flex items-center justify-center rounded-lg border text-sm font-medium transition-colors ${
-                                                p === page
-                                                    ? "border-blue-500 bg-blue-50 text-blue-700"
-                                                    : "border-gray-300 text-gray-600 hover:bg-gray-50"
-                                            }`}
-                                            aria-current={p === page ? "page" : undefined}
-                                        >
-                                            {p}
-                                        </button>
-                                    )
-                                )}
+                            {getPageNumbers().map((p, idx) =>
+                                p === "..." ? (
+                                    <span key={`ellipsis-${idx}`} className="px-2 py-1 text-xs text-gray-400">...</span>
+                                ) : (
+                                    <button
+                                        key={`page-${p}`}
+                                        onClick={() => goToPage(p as number)}
+                                        className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                                            p === page
+                                                ? "bg-blue-600 text-white font-semibold"
+                                                : "text-gray-600 hover:bg-gray-100"
+                                        }`}
+                                    >
+                                        {p}
+                                    </button>
+                                )
+                            )}
 
-                                {/* Siguiente */}
-                                <button
-                                    onClick={() => goToPage(page + 1)}
-                                    disabled={page === totalPages}
-                                    className="flex items-center justify-center h-8 w-8 rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                                    aria-label="Página siguiente"
-                                >
-                                    <ChevronRight className="h-4 w-4" />
-                                </button>
-                            </nav>
-                        )}
+                            <button
+                                onClick={() => goToPage(page + 1)}
+                                disabled={page >= totalPages}
+                                className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium text-gray-500 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                            >
+                                Siguiente
+                                <ChevronRight className="h-4 w-4 ml-0.5" />
+                            </button>
+                        </div>
                     </div>
                 )}
             </div>

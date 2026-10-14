@@ -10,8 +10,9 @@
 "use client";
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { ListFilter } from "lucide-react";
+import ExportButtons from "./ExportButtons";
 
 interface Card {
     id: string;
@@ -23,6 +24,8 @@ interface Card {
 
 interface FilterBarProps {
     cards: Card[];
+    filteredTotalAmount?: number;
+    activeTab?: string;
 }
 
 const MONTHS = [
@@ -33,7 +36,11 @@ const MONTHS = [
 const currentYear = new Date().getFullYear();
 const YEARS = Array.from({ length: 5 }, (_, i) => currentYear - i);
 
-export default function FilterBar({ cards }: FilterBarProps) {
+export default function FilterBar({
+    cards,
+    filteredTotalAmount = 0,
+    activeTab = "current",
+}: FilterBarProps) {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -43,8 +50,20 @@ export default function FilterBar({ cards }: FilterBarProps) {
     const month   = searchParams.get("month")    ?? "";
     const day     = searchParams.get("day")      ?? "";
     const cardId  = searchParams.get("cardId")   ?? "";
-    const dateFrom = searchParams.get("dateFrom") ?? "";
-    const dateTo   = searchParams.get("dateTo")   ?? "";
+    const urlDateFrom = searchParams.get("dateFrom") ?? "";
+    const urlDateTo   = searchParams.get("dateTo")   ?? "";
+
+    // Estado local para fechas (para esperar a que el usuario complete ambas)
+    const [localDateFrom, setLocalDateFrom] = useState(urlDateFrom);
+    const [localDateTo, setLocalDateTo] = useState(urlDateTo);
+
+    useEffect(() => {
+        setLocalDateFrom(urlDateFrom);
+    }, [urlDateFrom]);
+
+    useEffect(() => {
+        setLocalDateTo(urlDateTo);
+    }, [urlDateTo]);
 
     /**
      * Actualiza un parámetro en la URL sin perder los demás.
@@ -66,35 +85,100 @@ export default function FilterBar({ cards }: FilterBarProps) {
     );
 
     /**
+     * Aplica rango de fechas en la URL SOLO cuando ambas fechas están seleccionadas
+     * o si ambas se limpian.
+     */
+    const handleDateChange = (fromVal: string, toVal: string) => {
+        setLocalDateFrom(fromVal);
+        setLocalDateTo(toVal);
+
+        const params = new URLSearchParams(searchParams.toString());
+        params.delete("page");
+
+        if (fromVal && toVal) {
+            params.set("dateFrom", fromVal);
+            params.set("dateTo", toVal);
+            // Limpiar año/mes/día para no conflictuar
+            params.delete("year");
+            params.delete("month");
+            params.delete("day");
+            router.push(`${pathname}?${params.toString()}`);
+        } else if (!fromVal && !toVal) {
+            params.delete("dateFrom");
+            params.delete("dateTo");
+            router.push(`${pathname}?${params.toString()}`);
+        }
+        // Si solo una está seleccionada, no enviamos a URL todavía
+    };
+
+    /**
      * Limpia todos los filtros manuales PERO conserva `tab`
      * para no perder la pestaña activa.
      */
     const clearAll = useCallback(() => {
+        setLocalDateFrom("");
+        setLocalDateTo("");
         const params = new URLSearchParams();
         const tab = searchParams.get("tab");
         if (tab) params.set("tab", tab);
         router.push(`${pathname}?${params.toString()}`);
     }, [router, pathname, searchParams]);
 
-    const hasActiveFilters = year || month || day || cardId || dateFrom || dateTo;
+    const hasActiveFilters = Boolean(
+        year || month || day || cardId || (urlDateFrom && urlDateTo)
+    );
+
+    // En Consolidado (tab === "all"):
+    // Si hay filtro de fecha por rango: se requiere que ambos estén seleccionados.
+    // Si hay año/mes/día o tarjeta, o rango completo de fechas, o si no hay filtros (muestra total consolidado completo).
+    const isDateRangeComplete = Boolean(urlDateFrom && urlDateTo);
+    const hasPartialDateInput = Boolean(
+        (localDateFrom && !localDateTo) || (!localDateFrom && localDateTo)
+    );
+    const showTotal = !hasPartialDateInput;
+
+    const currentParamsObj: Record<string, string> = {};
+    searchParams.forEach((val, key) => {
+        currentParamsObj[key] = val;
+    });
 
     return (
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
-            {/* Encabezado con ícono y nota informativa */}
-            <div className="flex items-center justify-between">
+            {/* Encabezado con ícono, nota informativa o total filtrado, y botones de exportar */}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2">
                     <ListFilter className="h-4 w-4 text-gray-400" />
                     <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
                         Filtros del listado
                     </span>
+                    {hasPartialDateInput && (
+                        <span className="text-xs text-amber-600 font-medium bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                            Completa ambas fechas (Desde y Hasta)
+                        </span>
+                    )}
                 </div>
-                <span className="text-[11px] text-gray-400 italic hidden sm:block">
-                    Los totales de tarjetas no se ven afectados por estos filtros
-                </span>
+
+                <div className="flex items-center flex-wrap gap-2.5">
+                    {showTotal ? (
+                        <div className="text-sm font-semibold text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-100 shadow-sm">
+                            Total {hasActiveFilters ? "filtrado" : "consolidado"}: ${filteredTotalAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </div>
+                    ) : (
+                        <span className="text-[11px] text-gray-400 italic hidden sm:block">
+                            Esperando selección de rango de fechas...
+                        </span>
+                    )}
+
+                    {/* Botones de Exportar PDF y Excel */}
+                    <ExportButtons
+                        type="transactions"
+                        searchParams={currentParamsObj}
+                        disabled={hasPartialDateInput}
+                    />
+                </div>
             </div>
 
             <div className="flex flex-wrap items-end gap-3">
-
                 {/* Año */}
                 <div className="flex flex-col gap-1">
                     <label className="text-xs font-medium text-gray-500">Año</label>
@@ -147,8 +231,9 @@ export default function FilterBar({ cards }: FilterBarProps) {
                     <label className="text-xs font-medium text-gray-500">Desde</label>
                     <input
                         type="date"
-                        value={dateFrom}
-                        onChange={(e) => setParam("dateFrom", e.target.value)}
+                        value={localDateFrom}
+                        max={localDateTo || undefined}
+                        onChange={(e) => handleDateChange(e.target.value, localDateTo)}
                         className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                     />
                 </div>
@@ -157,8 +242,9 @@ export default function FilterBar({ cards }: FilterBarProps) {
                     <label className="text-xs font-medium text-gray-500">Hasta</label>
                     <input
                         type="date"
-                        value={dateTo}
-                        onChange={(e) => setParam("dateTo", e.target.value)}
+                        value={localDateTo}
+                        min={localDateFrom || undefined}
+                        onChange={(e) => handleDateChange(localDateFrom, e.target.value)}
                         className="h-9 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
                     />
                 </div>
@@ -184,7 +270,7 @@ export default function FilterBar({ cards }: FilterBarProps) {
                 </div>
 
                 {/* Limpiar filtros */}
-                {hasActiveFilters && (
+                {(hasActiveFilters || localDateFrom || localDateTo) && (
                     <button
                         onClick={clearAll}
                         className="h-9 rounded-lg border border-gray-300 px-3 text-sm text-gray-500 hover:border-gray-400 hover:text-gray-700 transition-colors"

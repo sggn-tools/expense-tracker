@@ -46,7 +46,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
   let kpis = { totalAmount: 0, totalCount: 0, dailyAverage: 0 };
   let topCard = null;
-  let txData = { transactions: [] as any[], total: 0, page: 1, pageSize: 20, totalPages: 0 };
+  let txData = { transactions: [] as any[], total: 0, page: 1, pageSize: 20, totalPages: 0, filteredTotalAmount: 0 };
   let cards = [] as any[];
   let cardSpending = [] as any[];
   
@@ -132,7 +132,11 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         <>
           {/* ── Filtros (solo afectan la tabla) ── */}
           <Suspense fallback={null}>
-            <FilterBar cards={cards} />
+            <FilterBar
+              cards={cards}
+              filteredTotalAmount={txData.filteredTotalAmount}
+              activeTab={activeTab}
+            />
           </Suspense>
 
           {/* ── Tabla de transacciones ── */}
