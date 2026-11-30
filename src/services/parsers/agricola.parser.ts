@@ -17,6 +17,7 @@ import {
     type RawEmail,
     type ParseResult,
 } from "./base.parser";
+import { parseSVDate, toSVDate } from "@/lib/timezone";
 
 export class BancoAgricolaParser extends BankEmailParser {
     readonly bankName = "Banco Agrícola";
@@ -70,22 +71,21 @@ export class BancoAgricolaParser extends BankEmailParser {
 
         // ── Fecha ─────────────────────────────────────────────────────
         // Formato real: "Fecha/Hora: 07/05/2026 13:16:30"
+        // La fecha del correo es hora local de El Salvador (UTC-6).
+        // Usamos parseSVDate para que el valor UTC almacenado en BD
+        // coincida con la hora local del correo.
         const dateMatch = body.match(
             /Fecha\/Hora[:\s]+(\d{2}\/\d{2}\/\d{4})\s+(\d{2}:\d{2}:\d{2})/i
         );
 
         let transactedAt: Date;
         if (dateMatch?.[1] && dateMatch?.[2]) {
-            // Convertir DD/MM/YYYY HH:mm:ss → Date
-            const [day, month, year] = dateMatch[1].split("/");
-            transactedAt = new Date(
-                `${year}-${month}-${day}T${dateMatch[2]}-06:00` // UTC-6 El Salvador
-            );
+            transactedAt = parseSVDate(dateMatch[1], dateMatch[2]);
             if (isNaN(transactedAt.getTime())) {
-                transactedAt = email.receivedAt;
+                transactedAt = toSVDate(email.receivedAt);
             }
         } else {
-            transactedAt = email.receivedAt;
+            transactedAt = toSVDate(email.receivedAt);
         }
 
         // ── Últimos 4 dígitos ─────────────────────────────────────────

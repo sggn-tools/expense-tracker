@@ -16,6 +16,7 @@ import {
     type RawEmail,
     type ParseResult,
 } from "./base.parser";
+import { toSVDate } from "@/lib/timezone";
 
 export class SimanParser extends BankEmailParser {
     readonly bankName = "Tarjeta Simán";
@@ -72,8 +73,8 @@ export class SimanParser extends BankEmailParser {
 
         // ── Fecha ─────────────────────────────────────────────────────
         // El correo de Simán no incluye fecha de transacción en el cuerpo,
-        // usamos la fecha de recepción del correo como aproximación.
-        const transactedAt = email.receivedAt;
+        // usamos la fecha de recepción del correo convertida a hora SV.
+        const transactedAt = toSVDate(email.receivedAt);
 
         return {
             success: true,
