@@ -47,24 +47,26 @@ export default function ExportButtons({
             if (type === "transactions") {
                 const items = data.transactions || [];
                 if (format === "excel") {
-                    exportTransactionsToExcel(items, `transacciones_${timestamp}.xlsx`);
+                    exportTransactionsToExcel(items, `transacciones_${timestamp}.xlsx`, {
+                        searchParams,
+                    });
                 } else {
-                    exportTransactionsToPdf(
-                        items,
-                        `transacciones_${timestamp}.pdf`,
-                        "Exportación completa según filtros aplicados"
-                    );
+                    exportTransactionsToPdf(items, `transacciones_${timestamp}.pdf`, {
+                        subtitle: "Exportación completa según filtros aplicados",
+                        searchParams,
+                    });
                 }
             } else {
                 const items = data.purchases || [];
                 if (format === "excel") {
-                    exportGasolineToExcel(items, `gasolina_${timestamp}.xlsx`);
+                    exportGasolineToExcel(items, `gasolina_${timestamp}.xlsx`, {
+                        searchParams,
+                    });
                 } else {
-                    exportGasolineToPdf(
-                        items,
-                        `gasolina_${timestamp}.pdf`,
-                        "Exportación de compras de gasolina"
-                    );
+                    exportGasolineToPdf(items, `gasolina_${timestamp}.pdf`, {
+                        subtitle: "Exportación de compras de gasolina",
+                        searchParams,
+                    });
                 }
             }
         } catch (err) {
