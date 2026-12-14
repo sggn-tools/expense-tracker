@@ -11,6 +11,7 @@ export const GASOLINE_MERCHANTS = [
     "UNO",
     "PUMA",
     "TEXAS GAS",
+    "DLC",
 ] as const;
 
 export type GasolineMerchant = typeof GASOLINE_MERCHANTS[number];

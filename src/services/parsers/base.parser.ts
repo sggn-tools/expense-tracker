@@ -121,7 +121,7 @@ export abstract class BankEmailParser {
 
         if (/super|selectos|walmart|la despensa|costo|pricesmart/.test(m))
             return "Supermercado";
-        if (/shell|texaco|uno gas|puma|gasolinera|gasolina|combustible/.test(m))
+        if (/shell|texaco|uno gas|puma|texas gas|\bdlc\b|gasolinera|gasolina|combustible/.test(m))
             return "Gasolina";
         if (/restaurante|pizza|burger|pollo|comida|café|coffee|sushi|diner/.test(m))
             return "Restaurante";

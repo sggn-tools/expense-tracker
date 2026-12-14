@@ -161,16 +161,19 @@ export default function KpiCards({
 
             {activeTab === "gasoline" && gasolineKpis ? (
                 <>
-                    {/* Tarjetas de Gasolina: 5 por comercio, 2 totales */}
+                    {/* Tarjetas de Gasolina: 6 por comercio, 2 totales */}
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        {/* 5 Tarjetas por comercio (Mes Actual) */}
+                        {/* 6 Tarjetas por comercio (Mes Actual) */}
                         {gasolineKpis.merchantTotals.map((mt) => {
-                            let color: KpiCardProps["color"] = "gray";
-                            if (mt.merchant === "SHELL") color = "yellow";
-                            if (mt.merchant === "TEXACO") color = "rose";
-                            if (mt.merchant === "UNO") color = "blue";
-                            if (mt.merchant === "PUMA") color = "emerald";
-                            if (mt.merchant === "TEXAS GAS") color = "indigo";
+                            const merchantColorMap: Record<string, KpiCardProps["color"]> = {
+                                SHELL: "yellow",
+                                TEXACO: "rose",
+                                UNO: "blue",
+                                PUMA: "emerald",
+                                "TEXAS GAS": "indigo",
+                                DLC: "amber",
+                            };
+                            const color = merchantColorMap[mt.merchant] ?? "gray";
 
                             return (
                                 <KpiCard

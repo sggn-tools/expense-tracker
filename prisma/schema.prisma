@@ -176,7 +176,7 @@ model GasolinePurchase {
   id          String   @id @default(cuid())
   userId      String
   amount      Decimal  @db.Decimal(10, 2)
-  merchant    String   // SHELL, TEXACO, UNO, PUMA, TEXAS GAS
+  merchant    String   // SHELL, TEXACO, UNO, PUMA, TEXAS GAS, DLC
   paymentType String   // Credito, Contado
   purchasedAt DateTime
   createdAt   DateTime @default(now())
